@@ -131,9 +131,10 @@ export function HelpButton() {
   const guide = GUIDES.find((g) => g.match(pathname)) ?? FALLBACK;
 
   return (
-    <div ref={ref} className="fixed right-5 top-[4.5rem] z-40 print:hidden">
+    // 우하단. 리포트 상세의 '단어 풀이' 버튼(bottom-5 right-5) 위로 비켜 둔다. 안내 패널은 버튼 위로 열림.
+    <div ref={ref} className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] right-5 z-40 print:hidden">
       {open && (
-        <div className="absolute right-0 top-14 w-80 rounded-card border border-line bg-card p-4 shadow-card">
+        <div className="absolute bottom-14 right-0 max-h-[70vh] w-80 max-w-[calc(100vw-2.5rem)] overflow-y-auto rounded-card border border-line bg-card p-4 shadow-card">
           <div className="mb-2.5 flex items-baseline gap-2">
             <span className="text-xs font-semibold text-primary/70">이 화면에서 할 일</span>
             <span className="text-sm font-bold text-ink">{guide.title}</span>

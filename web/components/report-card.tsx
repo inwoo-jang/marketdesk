@@ -26,17 +26,25 @@ const fmt = (d: string | null) => {
   return `${t.getFullYear()}.${String(t.getMonth() + 1).padStart(2, "0")}.${String(t.getDate()).padStart(2, "0")}`;
 };
 
+// 표형 피드(홈) 열 정의. 헤더(page)와 행(ReportCard/PublicCard layout="row")이 같은 값을 쓴다.
+// 모바일: 발간 | 제목 | 액션. sm 이상: 발간 | 분류 | 제목·요약 | 산업 | 상태·액션
+export const FEED_ROW_GRID =
+  "grid-cols-[72px_minmax(0,1fr)_auto] gap-x-3 sm:grid-cols-[84px_44px_minmax(0,1fr)_150px_104px]";
+
 // 피드 카드: AI 제목·요약·산업태그·발간일·상태 + 책갈피/숨김(복원)/삭제.
+// layout="row" 는 홈 표형 피드의 한 행(같은 데이터·액션, 모양만 다름).
 export function ReportCard({
   report,
   onDelete,
   variant = "all",
   onRemoved,
+  layout = "card",
 }: {
   report: Report;
   onDelete?: (id: string) => void;
   variant?: "all" | "bookmarks" | "hidden";
   onRemoved?: (id: string) => void;
+  layout?: "card" | "row";
 }) {
   const s = STATUS[report.parseStatus] ?? STATUS.pending;
   // 발간일은 업로드일로 폴백하지 않는다(없으면 "발간 -"). 폴백하면 업로드일을 발간일로 오인함.
@@ -74,6 +82,77 @@ export function ReportCard({
   }
 
   const tone = report.docType ? DOC_TONE[report.docType] : undefined;
+  const title = processing ? (report.title ?? "분석 중...") : (report.title ?? "제목 없음");
+  const typeBadge = report.docType && (
+    <span className={`inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] ${tone?.badge ?? "bg-ink/5 text-ink-muted"}`}>
+      {DOC_TYPE[report.docType] ?? report.docType}
+    </span>
+  );
+  const industryTags = (report.industries ?? []).map((i) => (
+    <span key={i.id} className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">
+      {i.name}
+    </span>
+  ));
+
+  if (layout === "row") {
+    return (
+      <div data-report-id={report.id} className={`group relative grid ${FEED_ROW_GRID} items-start border-b border-line px-2 py-2.5 transition hover:bg-bg`}>
+        {/* 행 전체 클릭 = 상세. 액션 버튼은 z-10 으로 위에 올림 */}
+        <Link href={`/reports/${report.id}`} onClick={snapshotReportNav} aria-label={title} className="absolute inset-0" />
+        <span className="pt-0.5 font-mono text-xs tabular-nums text-ink-sub">{pubDate ?? "-"}</span>
+        <span className="hidden pt-0.5 sm:block">{typeBadge}</span>
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="shrink-0 sm:hidden">{typeBadge}</span>
+            <span className="truncate text-[13px] font-semibold">{title}</span>
+            {report.dupOf && (
+              <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700" title="이미 올린 리포트와 내용이 거의 같아요">
+                유사중복
+              </span>
+            )}
+          </div>
+          {report.summary && <p className="mt-0.5 line-clamp-1 text-xs text-ink-muted">{report.summary}</p>}
+          {industryTags.length > 0 && <div className="mt-1 flex flex-wrap gap-1 sm:hidden">{industryTags}</div>}
+        </div>
+        <div className="hidden flex-wrap gap-1 sm:flex">{industryTags}</div>
+        <div className="relative z-10 flex items-center justify-end gap-2.5 pt-0.5">
+          {report.parseStatus !== "parsed" &&
+            (report.parseStatus === "failed" ? (
+              <span title={s.t}>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#EF4444" strokeWidth="2.5" strokeLinecap="round">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              </span>
+            ) : (
+              <span title={s.t} className="block h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+            ))}
+          {onDelete && (
+            <button
+              onClick={(e) => {
+                e.preventDefault();
+                if (confirm("이 리포트를 삭제할까요?")) onDelete(report.id);
+              }}
+              className="hidden text-[11px] text-ink-muted hover:text-red-500 group-hover:inline"
+            >
+              삭제
+            </button>
+          )}
+          <button
+            onClick={toggleBookmark}
+            disabled={busy}
+            title={bm ? "저장 해제" : "저장"}
+            className={`leading-none transition ${bm ? "" : "text-ink-muted opacity-40 hover:opacity-100"}`}
+          >
+            <BookmarkIcon filled={bm} />
+          </button>
+          <button onClick={hideOrRestore} disabled={busy} title={variant === "hidden" ? "다시 표시" : "숨김"} className="text-ink-muted hover:text-ink">
+            <HideIcon slashed={variant !== "hidden"} />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       data-report-id={report.id}

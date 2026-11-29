@@ -4,11 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type User, type Lens, type Industry, type MyIndustry, type JobRole, type Report, type Usage, type PublicContent } from "@/lib/api";
 import { useScrollRestore } from "@/lib/use-scroll-restore";
 import { usePendingPoll } from "@/lib/use-pending-poll";
-import { ReportCard } from "@/components/report-card";
+import { ReportCard, FEED_ROW_GRID } from "@/components/report-card";
 import { PublicCard } from "@/components/public-card";
 import { Logo } from "@/components/logo";
 import { LoginPanel } from "@/components/login-panel";
-import { UsageBadge } from "@/components/usage-badge";
 import { hasReportSearch, matchesReportSearch } from "@/components/report-search-controls";
 import { stockMenuLabel } from "@/components/app-nav";
 
@@ -342,6 +341,20 @@ export default function Home() {
     () => loadFeed(view, page, docFilter, dateSel, hidePublic, sortBy, feedQuery).catch(() => {}),
   );
 
+  // "/" 키로 검색창 포커스(입력 중일 땐 무시)
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      e.preventDefault();
+      searchRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   if (!loaded) return <main className="p-12 text-ink-muted">불러오는 중...</main>;
 
   if (!user) {
@@ -434,418 +447,412 @@ export default function Home() {
     else await api.reorderCompanyFavorites("company", favCompanies).catch(() => {});
   }
 
+  const pageCount = Math.ceil(total / PAGE_SIZE);
+  const remaining = usage && usage.limit != null ? (usage.remaining ?? Math.max(0, usage.limit - usage.used)) : null;
+  const stripCell = "flex shrink-0 flex-col justify-center gap-0.5 border-r border-term-line px-5 py-3";
+  const stripKey = "text-[11px] font-medium text-term-muted";
+  const stripVal = "font-mono text-[15px] font-semibold tabular-nums";
+  const boxTitle = "mb-2 flex items-center justify-between gap-2 text-xs font-semibold text-ink-muted";
+
   return (
-    <main className="mx-auto max-w-5xl px-6 py-10">
-      <header className="mb-6">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-semibold text-ink-muted">렌즈</span>
+    <main className="pb-12">
+      {/* 상단 지표 띠: 렌즈 · 남은 분석 · 종목 평가손익 · 흐름 보드 */}
+      <section className="border-b border-term-line bg-term text-term-ink">
+        <div className="mx-auto flex max-w-5xl items-stretch overflow-x-auto px-6 [scrollbar-width:none]">
+          <div className="flex shrink-0 items-center gap-1.5 border-r border-term-line py-3 pr-5">
+            <span className="mr-1 font-mono text-[10px] tracking-[0.08em] text-term-muted">LENS</span>
             {myLensKeys.map((k) => (
-              <span key={k} className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+              <span key={k} className="whitespace-nowrap rounded-full bg-primary/25 px-2.5 py-0.5 text-[11px] font-medium text-[#C9D4FF]">
                 {lensLabel(k)}
                 {k === "job" && jobRoleLabel ? ` · ${jobRoleLabel}` : ""}
               </span>
             ))}
-            <a href="/onboarding" title="렌즈 수정" aria-label="렌즈 수정" className="ml-0.5 inline-flex h-7 w-7 items-center justify-center rounded-full text-ink-muted hover:bg-bg-deep hover:text-ink">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <a href="/onboarding" title="렌즈 수정" aria-label="렌즈 수정" className="inline-flex h-6 w-6 items-center justify-center rounded-full text-term-muted hover:bg-white/10 hover:text-white">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 20h9" />
                 <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
               </svg>
             </a>
           </div>
-          <UsageBadge usage={usage} />
-        </div>
-      </header>
-
-      {/* 바로가기: 흐름 보드 / 내 종목 */}
-      <section className="mb-8 grid gap-3 sm:grid-cols-2">
-        <a href="/board" className="group flex items-center justify-between rounded-card bg-card p-5 shadow-card hover:ring-1 hover:ring-primary/30">
-          <div>
-            <div className="text-base font-bold text-ink">흐름 보드</div>
-            <div className="mt-0.5 text-xs text-ink-muted">산업·기업·뉴스 시간순 흐름 요약</div>
-          </div>
-          <span className="text-ink-muted transition group-hover:translate-x-0.5 group-hover:text-primary">→</span>
-        </a>
-        <a href="/stocks" className="group flex items-center justify-between rounded-card bg-card p-5 shadow-card hover:ring-1 hover:ring-primary/30">
-          <div>
-            <div className="text-base font-bold text-ink">{stockLabel}</div>
-            {stockTotals && stockTotals.count > 0 ? (
-              stockTotals.pct != null ? (
-                <div className="mt-0.5 text-xs">
-                  <span className="text-ink-muted">평가손익 </span>
-                  <span className={`font-semibold ${stockTotals.pnl >= 0 ? "text-red-600" : "text-blue-600"}`}>
-                    {stockTotals.pnl >= 0 ? "+" : ""}{Math.round(stockTotals.pnl).toLocaleString()}원 ({stockTotals.pct >= 0 ? "+" : ""}{stockTotals.pct.toFixed(1)}%)
-                  </span>
-                </div>
+          {usage && (
+            <div className={stripCell} title={usage.limit != null ? `오늘 ${usage.used}/${usage.limit}회 사용` : undefined}>
+              <span className={stripKey}>무료 분석 남음</span>
+              {usage.plan === "pro" || usage.limit == null ? (
+                <span className="text-[15px] font-semibold">Pro · 무제한</span>
+              ) : (remaining ?? 0) <= 0 ? (
+                <span className={`${stripVal} flex items-center gap-2 text-red-400`}>
+                  0/{usage.limit}
+                  <a href="/settings" className="rounded-full bg-red-600 px-2 py-0.5 font-sans text-[11px] font-medium text-white">업그레이드</a>
+                </span>
               ) : (
-                <div className="mt-0.5 text-xs text-ink-muted">관심 종목 {stockTotals.count}개</div>
-              )
-            ) : (
-              <div className="mt-0.5 text-xs text-ink-muted">관심 종목·모의투자 연습</div>
-            )}
-          </div>
-          <span className="text-ink-muted transition group-hover:translate-x-0.5 group-hover:text-primary">→</span>
-        </a>
-      </section>
-
-      <section className="mb-8 rounded-card border border-line bg-card p-4 shadow-card">
-        <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-ink-muted">검색</span>
-          <div className="flex gap-2">
-            <input
-              value={feedQuery}
-              onChange={(e) => applyFeedQuery(e.target.value)}
-              placeholder="제목이나 부제목 검색"
-              className="min-w-0 flex-1 rounded-lg border border-line bg-bg px-3 py-2 text-sm outline-none focus:border-primary"
-            />
-            <button
-              type="button"
-              onClick={() => applyFeedQuery("")}
-              className="rounded-lg border border-line px-3 py-2 text-sm font-medium text-ink-sub hover:bg-bg-deep"
-            >
-              초기화
-            </button>
-          </div>
-        </label>
-      </section>
-
-      {/* 내 산업(핀) = 펼치기 전 보이는 산업 */}
-      <section className="mb-8">
-        <div className="mb-3 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold text-ink-muted">내 산업 ({myIndustries.length})</h2>
-            {(myIndustries.length > 1 || favGroups.length + favCompanies.length > 1) && (
-              <button
-                onClick={() => setReorderMode((v) => !v)}
-                title={reorderMode ? "순서변경 완료" : "순서변경(드래그)"}
-                className={`flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium hover:bg-bg-deep ${reorderMode ? "bg-primary/10 text-primary" : "text-ink-muted"}`}
-              >
-                <ReorderIcon active={reorderMode} />
-                {reorderMode ? "완료" : "순서"}
-              </button>
-            )}
-          </div>
-          <a href="/upload" className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-white">
-            + 업로드
-          </a>
-        </div>
-
-        {myIndustries.length === 0 ? (
-          <p className="rounded-card bg-card p-6 text-sm text-ink-sub shadow-card">
-            관심 산업을 아직 안 골랐어요. 아래 &quot;전체 산업&quot;에서 ★ 로 고르면 여기에 모여요. (안 골라도 전체에서 다 볼 수 있어요)
-          </p>
-        ) : (
-          <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5">
-            {myIndustries.map((ind, i) => (
-              <div
-                key={ind.id}
-                draggable={reorderMode}
-                onDragStart={() => reorderMode && setDrag({ kind: "ind", idx: i })}
-                onDragEnter={() => reorderMode && liveMove("ind", i)}
-                onDragOver={(e) => reorderMode && e.preventDefault()}
-                onDragEnd={() => reorderMode && persistOrder("ind")}
-                onDrop={() => reorderMode && persistOrder("ind")}
-                className={`group relative rounded-card bg-card p-3 shadow-card transition hover:ring-1 hover:ring-primary/30 ${
-                  reorderMode ? "cursor-grab active:cursor-grabbing ring-1 ring-primary/30" : ""
-                } ${drag?.kind === "ind" && drag.idx === i ? "opacity-50 ring-2 ring-primary" : ""}`}
-              >
-                {reorderMode && (
-                  <span className="absolute left-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white">
-                    {i + 1}
-                  </span>
-                )}
-                <a href={`/industry/${ind.id}`} className={reorderMode ? "pointer-events-none block" : "block"}>
-                  <div
-                    className="mb-2 flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold text-white"
-                    style={{ backgroundColor: ind.iconColor ?? "#8A93A8" }}
-                  >
-                    {ind.name.slice(0, 1)}
-                  </div>
-                  <div className="truncate text-sm font-semibold">{ind.name}</div>
-                  {ind.isCustom && <span className="text-[10px] text-ink-muted">커스텀</span>}
-                </a>
-                {!reorderMode && (
-                  <button onClick={() => togglePin(ind.id, true)} className="absolute right-2 top-2 text-xs text-primary" title="관심 해제">
-                    ★
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* 관심 기업(별표) = 산업보다 작게. 위 '순서' 버튼과 같은 모드에서 드래그로 순서변경 */}
-      {(favGroups.length > 0 || favCompanies.length > 0) && (
-        <section className="mb-8">
-          <h2 className="mb-2 text-sm font-semibold text-ink-muted">
-            관심 기업 ({favGroups.length + favCompanies.length}){reorderMode && <span className="ml-1 font-normal text-primary">드래그로 순서변경</span>}
-          </h2>
-          {favGroups.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {favGroups.map((g, i) =>
-                reorderMode ? (
-                  <span
-                    key={`g-${g}`}
-                    draggable
-                    onDragStart={() => setDrag({ kind: "group", idx: i })}
-                    onDragEnter={() => liveMove("group", i)}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDragEnd={() => persistOrder("group")}
-                    onDrop={() => persistOrder("group")}
-                    className={`inline-flex cursor-grab items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700 active:cursor-grabbing ${
-                      drag?.kind === "group" && drag.idx === i ? "ring-2 ring-primary" : ""
-                    }`}
-                  >
-                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-white">{i + 1}</span>
-                    {g} 계열
-                    <button onClick={() => unstarFav("group", g)} className="text-amber-500 hover:text-red-500" title="별표 해제">✕</button>
-                  </span>
-                ) : (
-                  <a
-                    key={`g-${g}`}
-                    href={`/docs/company?by=group&g=${encodeURIComponent(g)}`}
-                    className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 hover:bg-amber-100"
-                  >
-                    <span className="text-amber-500">★</span>
-                    {g} <span className="text-amber-500/70">계열</span>
-                  </a>
-                ),
+                <span className={stripVal}>
+                  {remaining}/{usage.limit}
+                </span>
               )}
             </div>
           )}
-          {favCompanies.length > 0 && (
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {favCompanies.map((c, i) =>
-                reorderMode ? (
-                  <span
-                    key={`c-${c}`}
-                    draggable
-                    onDragStart={() => setDrag({ kind: "company", idx: i })}
-                    onDragEnter={() => liveMove("company", i)}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDragEnd={() => persistOrder("company")}
-                    onDrop={() => persistOrder("company")}
-                    className={`inline-flex cursor-grab items-center gap-1 rounded-full border border-line bg-card px-2 py-1 text-xs font-medium text-ink-sub active:cursor-grabbing ${
-                      drag?.kind === "company" && drag.idx === i ? "ring-2 ring-primary" : ""
-                    }`}
-                  >
-                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white">{i + 1}</span>
-                    {c}
-                    <button onClick={() => unstarFav("company", c)} className="text-ink-muted hover:text-red-500" title="별표 해제">✕</button>
-                  </span>
-                ) : (
-                  <a
-                    key={`c-${c}`}
-                    href={`/docs/company?c=${encodeURIComponent(c)}`}
-                    className="inline-flex items-center gap-1 rounded-full border border-line bg-card px-2.5 py-1 text-xs font-medium text-ink-sub hover:bg-bg-deep"
-                  >
-                    <span className="text-amber-400">★</span>
-                    {c}
-                  </a>
-                ),
+          <a href="/stocks" className={`${stripCell} hover:bg-white/5`}>
+            <span className={stripKey}>{stockLabel} {stockTotals && stockTotals.count > 0 && stockTotals.pct != null ? "평가손익 " : ""}→</span>
+            {stockTotals && stockTotals.count > 0 ? (
+              stockTotals.pct != null ? (
+                <span className={`${stripVal} ${stockTotals.pnl >= 0 ? "text-red-400" : "text-blue-400"}`}>
+                  {stockTotals.pnl >= 0 ? "+" : ""}{Math.round(stockTotals.pnl).toLocaleString()}원 {stockTotals.pct >= 0 ? "+" : ""}{stockTotals.pct.toFixed(1)}%
+                </span>
+              ) : (
+                <span className="text-xs">관심 종목 {stockTotals.count}개</span>
+              )
+            ) : (
+              <span className="text-xs">관심 종목·모의투자 연습</span>
+            )}
+          </a>
+          <a href="/board" className={`${stripCell} border-r-0 hover:bg-white/5`}>
+            <span className={stripKey}>흐름 보드 →</span>
+            <span className="text-xs">산업·기업·뉴스 시간순 흐름 요약</span>
+          </a>
+        </div>
+      </section>
+
+      <div className="mx-auto grid max-w-5xl gap-5 px-6 pt-6 md:grid-cols-[minmax(0,1fr)_240px]">
+        {/* 피드(표형): 리포트 + 공공 콘텐츠 통합 */}
+        <section className="min-w-0 rounded-card border border-line bg-card p-4 shadow-card">
+          <div className="flex gap-2">
+            <label className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-line bg-bg py-0.5 pl-3 pr-0.5 focus-within:border-primary">
+              <span className="font-mono font-semibold text-primary" aria-hidden="true">/</span>
+              <input
+                ref={searchRef}
+                value={feedQuery}
+                onChange={(e) => applyFeedQuery(e.target.value)}
+                placeholder="제목이나 부제목 검색"
+                aria-label="검색"
+                className="min-w-0 flex-1 bg-transparent px-1 py-1.5 text-sm outline-none"
+              />
+              <button type="button" onClick={() => applyFeedQuery("")} className="rounded-md px-2.5 py-1.5 text-xs font-medium text-ink-sub hover:bg-bg-deep">
+                초기화
+              </button>
+            </label>
+            <a href="/upload" className="flex shrink-0 items-center rounded-lg bg-primary px-4 text-sm font-medium text-white">
+              + 업로드
+            </a>
+          </div>
+
+          <div className="mt-3 flex items-center gap-1 border-b border-line">
+            {([
+              { k: "all", label: "전체보기" },
+              { k: "bookmarks", label: "저장" },
+              { k: "hidden", label: "숨긴 항목" },
+            ] as const).map((t) => (
+              <button
+                key={t.k}
+                onClick={() => switchView(t.k)}
+                className={`-mb-px border-b-2 px-3 py-2 text-xs font-semibold ${
+                  view === t.k ? "border-primary text-primary" : "border-transparent text-ink-sub hover:text-ink"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {/* docType + 기간 필터 */}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-1">
+              {DOC_FILTERS.map((f) => (
+                <button
+                  key={f.k}
+                  onClick={() => applyDoc(f.k)}
+                  className={`rounded-full border px-3 py-1 text-xs font-medium ${
+                    docFilter === f.k ? CHIP_TONE[f.k] : "border-line text-ink-sub hover:bg-bg-deep"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              {view === "all" && docFilter === "all" && (
+                <button
+                  onClick={toggleHidePublic}
+                  className="flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary/70"
+                  title="전체 목록에서 공공 콘텐츠를 감춰요"
+                >
+                  <EyeIcon off={hidePublic} />
+                  {hidePublic ? "공공 보기" : "공공 숨기기"}
+                </button>
               )}
+              {isDev && view === "all" && docFilter === "public" && (
+                <button
+                  onClick={runIngestPublic}
+                  className="text-xs font-semibold text-primary hover:text-primary/70"
+                  title="공개 소스(정책브리핑 등)에서 최신 공공 콘텐츠를 불러와요 (개발자)"
+                >
+                  공공 불러오기
+                </button>
+              )}
+              {/* 정렬: 발간일순 / 업로드순(공공은 업로드순 비활성). 업로드순=최근 3개월 업로드분 */}
+              <div className="flex gap-1 rounded-lg border border-line p-0.5">
+                {([
+                  { k: "pub", label: "발간일순" },
+                  { k: "created", label: "업로드순" },
+                ] as const).map((s) => {
+                  const publicShown = docFilter === "public" || (docFilter === "all" && !hidePublic);
+                  const disabled = s.k === "created" && publicShown;
+                  return (
+                    <button
+                      key={s.k}
+                      onClick={() => !disabled && applySort(s.k)}
+                      disabled={disabled}
+                      title={disabled ? "공공은 업로드순을 지원하지 않아요" : undefined}
+                      className={`rounded-md px-2.5 py-1 text-xs font-medium ${
+                        sortBy === s.k ? "bg-primary/10 text-primary" : "text-ink-sub hover:bg-bg-deep"
+                      } ${disabled ? "cursor-not-allowed opacity-40 hover:bg-transparent" : ""}`}
+                    >
+                      {s.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {sortBy === "created" ? (
+                <span className="text-xs text-ink-muted">최근 3개월 업로드</span>
+              ) : (
+                <DateRange sel={dateSel} onChange={applyDate} />
+              )}
+            </div>
+          </div>
+
+          {(() => {
+            const search = { q: feedQuery, from: "", to: "" };
+            // 정렬 키: 발간일순=pubDate(없으면 생성일), 업로드순=생성일(createdAt)
+            const items = [
+              ...recent.filter((r) => matchesReportSearch(r, search)).map((r) => ({
+                k: `r-${r.id}`,
+                d: sortBy === "created" ? r.createdAt : (r.pubDate ?? r.createdAt),
+                n: (
+                  <ReportCard layout="row" report={r} variant={view} onDelete={deleteReport} onRemoved={(id) => setRecent((p) => p.filter((x) => x.id !== id))} />
+                ),
+              })),
+              ...(page === 1
+                ? pub.filter((c) => matchesReportSearch(c, search)).map((c) => ({
+                    k: `p-${c.id}`,
+                    d: sortBy === "created" ? (c.createdAt ?? c.pubDate ?? "") : (c.pubDate ?? c.createdAt ?? ""),
+                    n: <PublicCard layout="row" content={c} variant={view === "all" ? "feed" : view} onRemoved={(id) => setPub((p) => p.filter((x) => x.id !== id))} />,
+                  }))
+                : []),
+            ].sort((a, b) => new Date(b.d || 0).getTime() - new Date(a.d || 0).getTime());
+            return items.length === 0 ? (
+              <p className="mt-4 rounded-lg bg-bg p-6 text-sm text-ink-sub">
+                {hasReportSearch(search)
+                  ? "조건에 맞는 결과가 없어요."
+                  : view === "all" ? "이 기간·분류에 표시할 자료가 없어요. 기간을 넓히거나 “+ 업로드” 해보세요." : view === "bookmarks" ? "저장한 항목이 없어요." : "숨긴 항목이 없어요."}
+              </p>
+            ) : (
+              <div className="mt-3">
+                <div className={`hidden ${FEED_ROW_GRID} border-b border-line px-2 pb-2 text-[11px] font-medium text-ink-muted sm:grid`}>
+                  <span>발간</span>
+                  <span>분류</span>
+                  <span>제목 · 요약</span>
+                  <span>산업</span>
+                  <span className="text-right">상태 · 액션</span>
+                </div>
+                {items.map((x) => <div key={x.k}>{x.n}</div>)}
+              </div>
+            );
+          })()}
+
+          {/* 페이지 (1,2,3...) */}
+          {total > PAGE_SIZE && (
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-1">
+              <button onClick={() => goPage(Math.max(1, page - 1))} disabled={page === 1} className="rounded-lg border border-line px-2.5 py-1 text-sm text-ink-sub disabled:opacity-40">
+                ‹
+              </button>
+              {Array.from({ length: pageCount }, (_, i) => i + 1).map((p) => (
+                <button
+                  key={p}
+                  onClick={() => goPage(p)}
+                  className={`rounded-lg px-3 py-1 font-mono text-sm font-medium tabular-nums ${p === page ? "bg-primary text-white" : "text-ink-sub hover:bg-bg-deep"}`}
+                >
+                  {p}
+                </button>
+              ))}
+              <button onClick={() => goPage(Math.min(pageCount, page + 1))} disabled={page >= pageCount} className="rounded-lg border border-line px-2.5 py-1 text-sm text-ink-sub disabled:opacity-40">
+                ›
+              </button>
             </div>
           )}
         </section>
-      )}
 
-      {/* 전체 산업: 다 볼 수 있고, ★ 로 핀 선택 */}
-      <section>
-        <button
-          onClick={() => setShowAll((v) => !v)}
-          className="mb-3 text-sm font-semibold text-ink-muted hover:text-ink"
-        >
-          전체 산업 {showAll ? "▴ 접기" : "▾ 펼치기"} ({catalog.length})
-        </button>
-        {showAll && (
-          <>
-            <div className="flex flex-wrap gap-2">
-              {catalog.map((c) => {
-                const isPinned = followedIds.has(c.id);
-                return (
-                  <span
-                    key={c.id}
-                    className="inline-flex items-center gap-1 rounded-full border border-line bg-card py-1 pl-3 pr-1 text-sm"
-                  >
-                    <a href={`/industry/${c.id}`} className="hover:text-primary">
-                      {c.name}
-                    </a>
-                    <button
-                      onClick={() => togglePin(c.id, isPinned)}
-                      className={`rounded-full px-1.5 ${isPinned ? "text-primary" : "text-ink-muted hover:text-primary"}`}
-                      title={isPinned ? "관심 해제" : "관심 추가"}
-                    >
-                      {isPinned ? "★" : "☆"}
-                    </button>
-                  </span>
-                );
-              })}
+        {/* 우측(모바일은 위): 내 산업 · 관심 기업 · 전체 산업 */}
+        <aside className="order-first flex flex-col gap-5 md:order-none">
+          <div>
+            <div className={boxTitle}>
+              <span>내 산업 ({myIndustries.length})</span>
+              {(myIndustries.length > 1 || favGroups.length + favCompanies.length > 1) && (
+                <button
+                  onClick={() => setReorderMode((v) => !v)}
+                  title={reorderMode ? "순서변경 완료" : "순서변경(드래그)"}
+                  className={`flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium hover:bg-bg-deep ${reorderMode ? "bg-primary/10 text-primary" : "text-ink-muted"}`}
+                >
+                  <ReorderIcon active={reorderMode} />
+                  {reorderMode ? "완료" : "순서"}
+                </button>
+              )}
             </div>
-            <div className="mt-3 flex gap-2">
-              <input
-                value={newIndustry}
-                onChange={(e) => setNewIndustry(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && createIndustry()}
-                placeholder="직접 추가 (예: 우주항공)"
-                className="w-56 rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary"
-              />
-              <button onClick={createIndustry} className="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white">
-                추가
-              </button>
-            </div>
-          </>
-        )}
-      </section>
-
-      {/* 피드: 탭(전체/즐겨찾기/숨긴항목) — 리포트 + 공공 콘텐츠 통합 */}
-      <section className="mt-10">
-        <div className="mb-3 flex items-center gap-1 border-b border-line">
-          {([
-            { k: "all", label: "전체보기" },
-            { k: "bookmarks", label: "저장" },
-            { k: "hidden", label: "숨긴 항목" },
-          ] as const).map((t) => (
-            <button
-              key={t.k}
-              onClick={() => switchView(t.k)}
-              className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${
-                view === t.k ? "border-primary text-primary" : "border-transparent text-ink-sub hover:text-ink"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-
-        {/* docType + 기간 필터 */}
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-1">
-            {DOC_FILTERS.map((f) => (
-              <button
-                key={f.k}
-                onClick={() => applyDoc(f.k)}
-                className={`rounded-full border px-3 py-1 text-xs font-medium ${
-                  docFilter === f.k ? CHIP_TONE[f.k] : "border-line text-ink-sub hover:bg-bg-deep"
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-3">
-            {view === "all" && docFilter === "all" && (
-              <button
-                onClick={toggleHidePublic}
-                className="flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary/70"
-                title="전체 목록에서 공공 콘텐츠를 감춰요"
-              >
-                <EyeIcon off={hidePublic} />
-                {hidePublic ? "공공 보기" : "공공 숨기기"}
-              </button>
-            )}
-            {isDev && view === "all" && docFilter === "public" && (
-              <button
-                onClick={runIngestPublic}
-                className="text-xs font-semibold text-primary hover:text-primary/70"
-                title="공개 소스(정책브리핑 등)에서 최신 공공 콘텐츠를 불러와요 (개발자)"
-              >
-                공공 불러오기
-              </button>
-            )}
-            {/* 정렬: 발간일순 / 업로드순(공공은 업로드순 비활성). 업로드순=최근 3개월 업로드분 */}
-            <div className="flex gap-1 rounded-lg border border-line p-0.5">
-              {([
-                { k: "pub", label: "발간일순" },
-                { k: "created", label: "업로드순" },
-              ] as const).map((s) => {
-                // 공공이 보이면(공공 필터 또는 전체에서 공공 보기) 업로드순 비활성
-                const publicShown = docFilter === "public" || (docFilter === "all" && !hidePublic);
-                const disabled = s.k === "created" && publicShown;
-                return (
-                  <button
-                    key={s.k}
-                    onClick={() => !disabled && applySort(s.k)}
-                    disabled={disabled}
-                    title={disabled ? "공공은 업로드순을 지원하지 않아요" : undefined}
-                    className={`rounded-md px-2.5 py-1 text-xs font-medium ${
-                      sortBy === s.k ? "bg-primary/10 text-primary" : "text-ink-sub hover:bg-bg-deep"
-                    } ${disabled ? "cursor-not-allowed opacity-40 hover:bg-transparent" : ""}`}
-                  >
-                    {s.label}
-                  </button>
-                );
-              })}
-            </div>
-            {sortBy === "created" ? (
-              <span className="text-xs text-ink-muted">최근 3개월 업로드</span>
+            {myIndustries.length === 0 ? (
+              <p className="rounded-lg border border-line bg-card p-3 text-xs text-ink-sub">
+                관심 산업을 아직 안 골랐어요. 아래 &quot;전체 산업&quot;에서 ★ 로 고르면 여기에 모여요. (안 골라도 전체에서 다 볼 수 있어요)
+              </p>
             ) : (
-              <DateRange sel={dateSel} onChange={applyDate} />
+              <div className="overflow-hidden rounded-lg border border-line bg-card">
+                {myIndustries.map((ind, i) => (
+                  <div
+                    key={ind.id}
+                    draggable={reorderMode}
+                    onDragStart={() => reorderMode && setDrag({ kind: "ind", idx: i })}
+                    onDragEnter={() => reorderMode && liveMove("ind", i)}
+                    onDragOver={(e) => reorderMode && e.preventDefault()}
+                    onDragEnd={() => reorderMode && persistOrder("ind")}
+                    onDrop={() => reorderMode && persistOrder("ind")}
+                    className={`flex items-center border-t border-line first:border-t-0 ${
+                      reorderMode ? "cursor-grab bg-primary/5 active:cursor-grabbing" : "hover:bg-bg"
+                    } ${drag?.kind === "ind" && drag.idx === i ? "opacity-50" : ""}`}
+                  >
+                    <a href={`/industry/${ind.id}`} className={`flex min-w-0 flex-1 items-center gap-2 px-2.5 py-2 text-sm font-medium ${reorderMode ? "pointer-events-none" : ""}`}>
+                      <span className={`w-4 font-mono text-[10px] tabular-nums ${reorderMode ? "font-bold text-primary" : "text-ink-muted"}`}>{i + 1}</span>
+                      <span className="h-2 w-2 shrink-0 rounded-sm" style={{ backgroundColor: ind.iconColor ?? "#8A93A8" }} />
+                      <span className="truncate">{ind.name}</span>
+                      {ind.isCustom && <span className="shrink-0 text-[10px] text-ink-muted">커스텀</span>}
+                    </a>
+                    {!reorderMode && (
+                      <button onClick={() => togglePin(ind.id, true)} className="px-2.5 text-xs text-primary" title="관심 해제">
+                        ★
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
             )}
           </div>
-        </div>
 
-        {(() => {
-          const search = { q: feedQuery, from: "", to: "" };
-          // 정렬 키: 발간일순=pubDate(없으면 생성일), 업로드순=생성일(createdAt)
-          const items = [
-            ...recent.filter((r) => matchesReportSearch(r, search)).map((r) => ({
-              k: `r-${r.id}`,
-              d: sortBy === "created" ? r.createdAt : (r.pubDate ?? r.createdAt),
-              n: (
-                <ReportCard report={r} variant={view} onDelete={deleteReport} onRemoved={(id) => setRecent((p) => p.filter((x) => x.id !== id))} />
-              ),
-            })),
-            ...(page === 1
-              ? pub.filter((c) => matchesReportSearch(c, search)).map((c) => ({
-                  k: `p-${c.id}`,
-                  d: sortBy === "created" ? (c.createdAt ?? c.pubDate ?? "") : (c.pubDate ?? c.createdAt ?? ""),
-                  n: <PublicCard content={c} variant={view === "all" ? "feed" : view} onRemoved={(id) => setPub((p) => p.filter((x) => x.id !== id))} />,
-                }))
-              : []),
-          ].sort((a, b) => new Date(b.d || 0).getTime() - new Date(a.d || 0).getTime());
-          return items.length === 0 ? (
-            <p className="rounded-card bg-card p-6 text-sm text-ink-sub shadow-card">
-              {hasReportSearch(search)
-                ? "조건에 맞는 결과가 없어요."
-                : view === "all" ? "이 기간·분류에 표시할 자료가 없어요. 기간을 넓히거나 “+ 업로드” 해보세요." : view === "bookmarks" ? "저장한 항목이 없어요." : "숨긴 항목이 없어요."}
-            </p>
-          ) : (
-            <div className="space-y-2">{items.map((x) => <div key={x.k}>{x.n}</div>)}</div>
-          );
-        })()}
+          {/* 관심 기업(별표). 위 '순서' 버튼과 같은 모드에서 드래그로 순서변경 */}
+          {(favGroups.length > 0 || favCompanies.length > 0) && (
+            <div>
+              <div className={boxTitle}>
+                <span>
+                  관심 기업 ({favGroups.length + favCompanies.length})
+                  {reorderMode && <span className="ml-1 font-normal text-primary">드래그로 순서변경</span>}
+                </span>
+              </div>
+              {favGroups.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {favGroups.map((g, i) =>
+                    reorderMode ? (
+                      <span
+                        key={`g-${g}`}
+                        draggable
+                        onDragStart={() => setDrag({ kind: "group", idx: i })}
+                        onDragEnter={() => liveMove("group", i)}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDragEnd={() => persistOrder("group")}
+                        onDrop={() => persistOrder("group")}
+                        className={`inline-flex cursor-grab items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700 active:cursor-grabbing ${
+                          drag?.kind === "group" && drag.idx === i ? "ring-2 ring-primary" : ""
+                        }`}
+                      >
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-white">{i + 1}</span>
+                        {g} 계열
+                        <button onClick={() => unstarFav("group", g)} className="text-amber-500 hover:text-red-500" title="별표 해제">✕</button>
+                      </span>
+                    ) : (
+                      <a
+                        key={`g-${g}`}
+                        href={`/docs/company?by=group&g=${encodeURIComponent(g)}`}
+                        className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 hover:bg-amber-100"
+                      >
+                        <span className="text-amber-500">★</span>
+                        {g} <span className="text-amber-500/70">계열</span>
+                      </a>
+                    ),
+                  )}
+                </div>
+              )}
+              {favCompanies.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {favCompanies.map((c, i) =>
+                    reorderMode ? (
+                      <span
+                        key={`c-${c}`}
+                        draggable
+                        onDragStart={() => setDrag({ kind: "company", idx: i })}
+                        onDragEnter={() => liveMove("company", i)}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDragEnd={() => persistOrder("company")}
+                        onDrop={() => persistOrder("company")}
+                        className={`inline-flex cursor-grab items-center gap-1 rounded-full border border-line bg-card px-2 py-1 text-xs font-medium text-ink-sub active:cursor-grabbing ${
+                          drag?.kind === "company" && drag.idx === i ? "ring-2 ring-primary" : ""
+                        }`}
+                      >
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white">{i + 1}</span>
+                        {c}
+                        <button onClick={() => unstarFav("company", c)} className="text-ink-muted hover:text-red-500" title="별표 해제">✕</button>
+                      </span>
+                    ) : (
+                      <a
+                        key={`c-${c}`}
+                        href={`/docs/company?c=${encodeURIComponent(c)}`}
+                        className="inline-flex items-center gap-1 rounded-full border border-line bg-card px-2.5 py-1 text-xs font-medium text-ink-sub hover:bg-bg-deep"
+                      >
+                        <span className="text-amber-400">★</span>
+                        {c}
+                      </a>
+                    ),
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
-        {/* 페이지 (1,2,3...) */}
-        {total > PAGE_SIZE && (
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-1">
-            <button
-              onClick={() => goPage(Math.max(1, page - 1))}
-              disabled={page === 1}
-              className="rounded-lg border border-line px-2.5 py-1 text-sm text-ink-sub disabled:opacity-40"
-            >
-              ‹
+          {/* 전체 산업: 다 볼 수 있고, ★ 로 핀 선택 */}
+          <div>
+            <button onClick={() => setShowAll((v) => !v)} className="text-xs font-semibold text-ink-muted hover:text-ink">
+              전체 산업 ({catalog.length}) {showAll ? "▴ 접기" : "▾ 펼치기"}
             </button>
-            {Array.from({ length: Math.ceil(total / PAGE_SIZE) }, (_, i) => i + 1).map((p) => (
-              <button
-                key={p}
-                onClick={() => goPage(p)}
-                className={`rounded-lg px-3 py-1 text-sm font-medium ${
-                  p === page ? "bg-primary text-white" : "text-ink-sub hover:bg-bg-deep"
-                }`}
-              >
-                {p}
-              </button>
-            ))}
-            <button
-              onClick={() => goPage(Math.min(Math.ceil(total / PAGE_SIZE), page + 1))}
-              disabled={page >= Math.ceil(total / PAGE_SIZE)}
-              className="rounded-lg border border-line px-2.5 py-1 text-sm text-ink-sub disabled:opacity-40"
-            >
-              ›
-            </button>
+            {showAll && (
+              <>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {catalog.map((c) => {
+                    const isPinned = followedIds.has(c.id);
+                    return (
+                      <span key={c.id} className="inline-flex items-center gap-0.5 rounded-full border border-line bg-card py-0.5 pl-2.5 pr-0.5 text-xs">
+                        <a href={`/industry/${c.id}`} className="hover:text-primary">
+                          {c.name}
+                        </a>
+                        <button
+                          onClick={() => togglePin(c.id, isPinned)}
+                          className={`rounded-full px-1.5 ${isPinned ? "text-primary" : "text-ink-muted hover:text-primary"}`}
+                          title={isPinned ? "관심 해제" : "관심 추가"}
+                        >
+                          {isPinned ? "★" : "☆"}
+                        </button>
+                      </span>
+                    );
+                  })}
+                </div>
+                <div className="mt-2 flex gap-1.5">
+                  <input
+                    value={newIndustry}
+                    onChange={(e) => setNewIndustry(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && createIndustry()}
+                    placeholder="직접 추가 (예: 우주항공)"
+                    className="min-w-0 flex-1 rounded-lg border border-line bg-card px-2.5 py-1.5 text-xs outline-none focus:border-primary"
+                  />
+                  <button onClick={createIndustry} className="rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-white">
+                    추가
+                  </button>
+                </div>
+              </>
+            )}
           </div>
-        )}
-      </section>
+        </aside>
+      </div>
     </main>
   );
 }

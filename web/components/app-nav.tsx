@@ -59,18 +59,19 @@ export function AppNav() {
   return (
     <>
     <nav className="sticky top-0 z-10 border-b border-line bg-card/80 backdrop-blur print:hidden">
-      <div className="mx-auto flex max-w-5xl items-center gap-1 px-6 py-3">
-        <Link href="/" className="mr-3">
+      <div className="mx-auto flex max-w-5xl items-center gap-1 px-4 py-3 sm:px-6">
+        <Link href="/" className="mr-1 shrink-0 sm:mr-3">
           <Logo size={24} />
         </Link>
-        <div className="flex flex-1 gap-1">
+        {/* 좁은 화면: 메뉴 줄만 가로 스크롤(글자 세로 꺾임·페이지 가로 넘침 방지) */}
+        <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {NAV.map((n) => {
             const active = n.match(pathname);
             return (
               <Link
                 key={n.href}
                 href={n.href}
-                className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-medium ${
+                className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-medium sm:px-3 ${
                   active ? "bg-primary/10 text-primary" : "text-ink-sub hover:bg-bg-deep"
                 }`}
               >
@@ -80,7 +81,7 @@ export function AppNav() {
             );
           })}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           {usage && (
             <span className="hidden text-xs text-ink-muted sm:inline">
               {usage.limit === null ? "Pro" : `무료 ${Math.round(((usage.remaining ?? 0) / usage.limit) * 100)}%`}
