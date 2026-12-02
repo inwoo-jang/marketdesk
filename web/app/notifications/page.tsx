@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, type AppNotification } from "@/lib/api";
+import { notificationDateLabel } from "@/lib/report-dates";
 import { ConfirmModal } from "@/components/confirm-modal";
 
 // 알림 모두보기: 알림일 기준 최신순(API 가 created_at desc). 방문 시 읽음 처리. 개별·전체 삭제(확인 모달).
@@ -23,10 +24,6 @@ export default function NotificationsPage() {
     })();
   }, []);
 
-  const fmt = (iso: string) => {
-    const d = new Date(iso);
-    return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`;
-  };
   const linkOf = (n: AppNotification) =>
     n.securityId
       ? `/stocks/${n.securityId}`
@@ -102,7 +99,7 @@ export default function NotificationsPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className={`truncate text-sm ${n.read ? "font-medium text-ink-sub" : "font-semibold text-ink"}`}>{n.title ?? "알림"}</span>
-                      <span className="shrink-0 text-xs text-ink-muted">{fmt(n.pubDate ?? n.createdAt)}</span>
+                      <span className="shrink-0 text-xs text-ink-muted">{notificationDateLabel(n)}</span>
                     </div>
                     {n.body && <p className="mt-0.5 text-sm text-ink-sub">{n.body}</p>}
                     {n.detail && <p className="mt-0.5 truncate text-xs text-ink-muted">자료: {n.detail}</p>}

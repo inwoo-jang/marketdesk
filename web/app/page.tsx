@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type User, type Lens, type Industry, type MyIndustry, type JobRole, type Report, type Usage, type PublicContent } from "@/lib/api";
 import { useScrollRestore } from "@/lib/use-scroll-restore";
+import { compareByPubDateDesc } from "@/lib/report-dates";
 import { usePendingPoll } from "@/lib/use-pending-poll";
 import { ReportCard, FEED_ROW_GRID } from "@/components/report-card";
 import { PublicCard } from "@/components/public-card";
@@ -621,11 +622,12 @@ export default function Home() {
 
           {(() => {
             const search = { q: feedQuery, from: "", to: "" };
-            // 정렬 키: 발간일순=pubDate(없으면 생성일), 업로드순=생성일(createdAt)
+            // 정렬: 발간일순=pubDate(미확인은 뒤로, 그 안에서 업로드순), 업로드순=생성일(createdAt)
             const items = [
               ...recent.filter((r) => matchesReportSearch(r, search)).map((r) => ({
                 k: `r-${r.id}`,
-                d: sortBy === "created" ? r.createdAt : (r.pubDate ?? r.createdAt),
+                pubDate: r.pubDate,
+                createdAt: r.createdAt,
                 n: (
                   <ReportCard layout="row" report={r} variant={view} onDelete={deleteReport} onRemoved={(id) => setRecent((p) => p.filter((x) => x.id !== id))} />
                 ),
@@ -633,11 +635,16 @@ export default function Home() {
               ...(page === 1
                 ? pub.filter((c) => matchesReportSearch(c, search)).map((c) => ({
                     k: `p-${c.id}`,
-                    d: sortBy === "created" ? (c.createdAt ?? c.pubDate ?? "") : (c.pubDate ?? c.createdAt ?? ""),
+                    pubDate: c.pubDate,
+                    createdAt: c.createdAt ?? c.pubDate,
                     n: <PublicCard layout="row" content={c} variant={view === "all" ? "feed" : view} onRemoved={(id) => setPub((p) => p.filter((x) => x.id !== id))} />,
                   }))
                 : []),
-            ].sort((a, b) => new Date(b.d || 0).getTime() - new Date(a.d || 0).getTime());
+            ].sort((a, b) =>
+              sortBy === "created"
+                ? new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+                : compareByPubDateDesc(a, b),
+            );
             return items.length === 0 ? (
               <p className="mt-4 rounded-lg bg-bg p-6 text-sm text-ink-sub">
                 {hasReportSearch(search)

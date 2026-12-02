@@ -5,13 +5,14 @@ import { useCallback, useEffect, useState } from "react";
 import { api, type Report, type MyIndustry } from "@/lib/api";
 import { usePendingPoll } from "@/lib/use-pending-poll";
 import { useScrollRestore } from "@/lib/use-scroll-restore";
+import { compareByPubDateDesc } from "@/lib/report-dates";
 import { ReportCard } from "@/components/report-card";
 import { companyAliases, foreignCountryOf, isForeignName, KNOWN_COMPANY_CHIPS } from "@/lib/companies";
 import { hasReportSearch, matchesReportSearch, ReportSearchControls, type ReportSearchState } from "@/components/report-search-controls";
 
 const TYPE_LABEL: Record<string, string> = { industry: "산업리포트", company: "기업리포트", news: "뉴스" };
-const dnum = (r: Report) => new Date(r.pubDate ?? r.createdAt).getTime();
-const byDateDesc = (a: Report, b: Report) => dnum(b) - dnum(a);
+// 발간일순. 발간일 미확인 문서는 뒤로(업로드일을 발간일처럼 섞지 않음).
+const byDateDesc = compareByPubDateDesc;
 const norm = (s: string) => s.replace(/\s/g, "").toLowerCase();
 const newsMentions = (r: Report, name: string) => norm(`${r.title ?? ""} ${r.summary ?? ""}`).includes(norm(name));
 const newsMentionsCompany = (r: Report, name: string) => companyAliases(name).some((alias) => newsMentions(r, alias));

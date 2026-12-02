@@ -91,6 +91,15 @@ pnpm dev               # api + web + worker 동시 실행
 
 > `.env` 는 각 패키지의 `.env.example` 참고해서 생성(`api/.env`, `web/.env.local`, `worker/.env`, `packages/db/.env`). 실제 LLM 은 `worker/.env` 의 `LLM_PROVIDER=gemini` + `GEMINI_API_KEY`, 또는 개발자 설정 화면에서 로컬 Claude/Codex CLI를 선택해 사용.
 
+## 테스트와 검증 기록
+
+```
+pnpm --filter @reportlens/web test      # 발간일·업로드일 표시와 발간일순 정렬 (5건)
+pnpm --filter @reportlens/worker test   # 가상 PDF 3건 입력 확인 + mock 추출 한계 기록 (4건)
+```
+
+모델 호출 없이 돈다. 리포트에서 발간일을 찾지 못하면 업로드일로 대신하지 않고 '발간일 미확인'으로 표시·정렬하도록 고친 기록과 수정 전후 화면은 [docs/verification/pubdate.md](docs/verification/pubdate.md). 실제 모델의 발간일 추출 정확도는 평가하지 않았다.
+
 ## 데이터 포함해서 넘기기
 
 `git clone` 은 코드만 받는다. 분석된 리포트 데이터는 로컬 Postgres, 업로드 원본은 `api/.uploads/` 에 있고 둘 다 git 추적 대상이 아니다. 데이터까지 그대로 넘기려면 번들 파일을 따로 전달한다(구글드라이브 등). 시크릿(.env)은 포함하지 않으니 받는 쪽이 본인 키로 `.env` 만 새로 만든다.

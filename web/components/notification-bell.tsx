@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type AppNotification } from "@/lib/api";
+import { notificationDateLabel } from "@/lib/report-dates";
 
 // 우상단 알림 벨: 흐름 위험 신호 감지(새 자료가 활성 신호와 매칭)를 저장·표시.
 // 콘텐츠 분석을 기다리지 않아도 나중에 벨에서 확인. 열면 읽음 처리.
@@ -62,10 +63,6 @@ export function NotificationBell() {
     await api.markNotificationsRead().catch(() => {});
   }
 
-  const fmt = (iso: string) => {
-    const d = new Date(iso);
-    return `${d.getMonth() + 1}.${d.getDate()}`;
-  };
 
   return (
     <div ref={ref} className="relative">
@@ -126,7 +123,7 @@ export function NotificationBell() {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline justify-between gap-2">
                           <span className={`truncate text-xs ${n.read ? "font-medium text-ink-sub" : "font-semibold text-ink"}`}>{n.title ?? "알림"}</span>
-                          <span className="shrink-0 text-[10px] text-ink-muted">{fmt(n.pubDate ?? n.createdAt)}</span>
+                          <span className="shrink-0 text-[10px] text-ink-muted">{notificationDateLabel(n, true)}</span>
                         </div>
                         {n.body && <p className="mt-0.5 line-clamp-2 text-xs text-ink-sub">{n.body}</p>}
                         {n.detail && <p className="mt-0.5 truncate text-[11px] text-ink-muted">자료: {n.detail}</p>}

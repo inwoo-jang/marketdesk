@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { api, type Report } from "@/lib/api";
 import { snapshotReportNav } from "@/lib/report-nav";
+import { pubDateCell, pubDateText } from "@/lib/report-dates";
 import { BookmarkIcon } from "@/components/bookmark-icon";
 import { HideIcon } from "@/components/hide-icon";
 
@@ -19,11 +20,6 @@ const DOC_TONE: Record<string, { card: string; badge: string }> = {
   industry: { card: "bg-violet-50/40", badge: "bg-violet-100 text-violet-700" },
   company: { card: "bg-amber-50/40", badge: "bg-amber-100 text-amber-700" },
   news: { card: "bg-sky-50/50", badge: "bg-sky-100 text-sky-700" },
-};
-const fmt = (d: string | null) => {
-  if (!d) return null;
-  const t = new Date(d);
-  return `${t.getFullYear()}.${String(t.getMonth() + 1).padStart(2, "0")}.${String(t.getDate()).padStart(2, "0")}`;
 };
 
 // 표형 피드(홈) 열 정의. 헤더(page)와 행(ReportCard/PublicCard layout="row")이 같은 값을 쓴다.
@@ -47,8 +43,7 @@ export function ReportCard({
   layout?: "card" | "row";
 }) {
   const s = STATUS[report.parseStatus] ?? STATUS.pending;
-  // 발간일은 업로드일로 폴백하지 않는다(없으면 "발간 -"). 폴백하면 업로드일을 발간일로 오인함.
-  const pubDate = fmt(report.pubDate);
+  // 발간일은 업로드일로 폴백하지 않는다(없으면 "발간일 미확인"). 폴백하면 업로드일을 발간일로 오인함.
   const processing = report.parseStatus === "pending" || report.parseStatus === "parsing";
   const [bm, setBm] = useState(!!report.bookmarked);
   const [busy, setBusy] = useState(false);
@@ -99,7 +94,7 @@ export function ReportCard({
       <div data-report-id={report.id} className={`group relative grid ${FEED_ROW_GRID} items-start border-b border-line px-2 py-2.5 transition hover:bg-bg`}>
         {/* 행 전체 클릭 = 상세. 액션 버튼은 z-10 으로 위에 올림 */}
         <Link href={`/reports/${report.id}`} onClick={snapshotReportNav} aria-label={title} className="absolute inset-0" />
-        <span className="pt-0.5 font-mono text-xs tabular-nums text-ink-sub">{pubDate ?? "-"}</span>
+        <span className="pt-0.5 font-mono text-xs tabular-nums text-ink-sub" title={report.pubDate ? undefined : "발간일 미확인"}>{pubDateCell(report.pubDate)}</span>
         <span className="hidden pt-0.5 sm:block">{typeBadge}</span>
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-1.5">
@@ -192,7 +187,7 @@ export function ReportCard({
               {i.name}
             </span>
           ))}
-          <span>발간 {pubDate ?? "-"}</span>
+          <span>{pubDateText(report.pubDate)}</span>
         </div>
       </Link>
 

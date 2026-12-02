@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type Report, type EntryFull, type EntryFrame, type Industry, type Lens, type JobRole } from "@/lib/api";
 import { loadReportNav } from "@/lib/report-nav";
+import { PUB_DATE_MISSING } from "@/lib/report-dates";
 import { usePendingPoll } from "@/lib/use-pending-poll";
 import { WordLookup } from "@/components/word-lookup";
 import { Highlighter } from "@/components/highlighter";
@@ -193,7 +194,7 @@ export default function ReportReviewPage() {
             title="발간일 수정"
             className={`rounded px-2 py-0.5 hover:bg-ink/10 ${report.pubDate ? "bg-ink/5" : "border border-dashed border-line text-ink-sub"}`}
           >
-            발간 {report.pubDate ?? "-"}
+            {report.pubDate ? `발간 ${report.pubDate}` : PUB_DATE_MISSING}
           </button>
         )}
         <span>· 추가 {new Date(report.createdAt).toLocaleDateString("ko-KR")}</span>

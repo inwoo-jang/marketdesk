@@ -12,7 +12,8 @@
     "seed:groups": "tsx src/seed-groups.ts",
     "ingest:groups": "tsx src/ingest-groups.ts",
     "ingest:securities": "tsx src/ingest-securities.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.10.0",

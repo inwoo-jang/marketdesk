@@ -1,0 +1,32 @@
+{
+  "_note": "발간일 회귀 테스트용 가상 문서. 기대값은 PDF를 만들기 전에 정했다. fixedModel은 모델이 올바르게 답했다고 가정한 고정 출력이고, 실모델 추출 결과가 아니다. uploadedAt은 화면 테스트용 업로드 시각이다.",
+  "documents": [
+    {
+      "file": "a-dated-cover.pdf",
+      "case": "발간일이 표지에 명시된 문서",
+      "expectedPubDate": "2026-05-12",
+      "evidencePage": 1,
+      "evidenceText": "발간일 2026.05.12",
+      "fixedModel": { "title": "반도체 산업 점검: 메모리 가격 반등", "pub_date": "2026-05-12" },
+      "uploadedAt": "2026-05-13T09:00:00.000Z"
+    },
+    {
+      "file": "b-no-date.pdf",
+      "case": "날짜가 전혀 없는 문서",
+      "expectedPubDate": null,
+      "evidencePage": null,
+      "evidenceText": null,
+      "fixedModel": { "title": "2차전지 업황 메모: 재고 조정 마무리", "pub_date": null },
+      "uploadedAt": "2026-11-20T09:00:00.000Z"
+    },
+    {
+      "file": "c-other-date-only.pdf",
+      "case": "본문에 발간일이 아닌 다른 날짜(자료 기준일·실적 기준일)만 있는 문서",
+      "expectedPubDate": null,
+      "evidencePage": 2,
+      "evidenceText": "자료 기준일: 2026.03.31 / 2025.12.31 기준 수주 잔고",
+      "fixedModel": { "title": "조선 산업 점검: 수주 잔고 증가", "pub_date": null },
+      "uploadedAt": "2026-11-25T09:00:00.000Z"
+    }
+  ]
+}
